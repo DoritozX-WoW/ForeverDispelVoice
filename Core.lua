@@ -57,14 +57,19 @@ local function roster()
     return rows, true
 end
 
+function A.voiceLocale()
+    return A.db.voiceLocale or A.locale
+end
+
 function A.path(id, entry, clip)
+    local lang = A.voiceLocale()
     local voice = entry.voice
     if voice == "custom" then
-        local phrase = entry[A.locale]
+        local phrase = entry[lang]
         if type(phrase) ~= "string" or phrase == "" then return end
         voice = A.customKey(id, phrase)
     elseif not A.byVoice[voice] then return end
-    return "Interface\\AddOns\\" .. addon .. "\\Voices\\" .. A.locale .. "\\" .. voice .. "\\" .. clip .. ".ogg"
+    return "Interface\\AddOns\\" .. addon .. "\\Voices\\" .. lang .. "\\" .. voice .. "\\" .. clip .. ".ogg"
 end
 
 local function changed()
@@ -173,12 +178,20 @@ local function init()
     for id, voice in pairs(A.defaults) do
         if not db.spells[id] then db.spells[id] = {enabled = true, voice = voice} end
     end
+    if db.voiceLocale ~= "zhCN" and db.voiceLocale ~= "enUS" then db.voiceLocale = nil end
+    if type(db.minimap) ~= "table" then db.minimap = {} end
+    db.minimap.hide = db.minimap.hide == true
+    if type(db.minimap.minimapPos) ~= "number" then db.minimap.minimapPos = nil end
     A.db = db
 end
 
 frame:SetScript("OnEvent", function(_, event, arg, state)
     if event == "ADDON_LOADED" then
-        if arg == addon then init() end
+        if arg == addon then
+            init()
+            A.registerSettings()
+            A.registerMinimap()
+        end
         return
     elseif event == "ADDON_RESTRICTION_STATE_CHANGED" and watched[arg] then
         restrictions[arg] = state ~= Enum.AddOnRestrictionState.Inactive or nil

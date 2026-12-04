@@ -19,12 +19,12 @@ def inspect(path):
         decoded = subprocess.run(["oggdec", "-Q", "-o", wav, str(path)], capture_output=True, check=True)
         assert not decoded.stderr.strip(), (path, decoded.stderr)
         with wave.open(wav) as w:
-            assert w.getnchannels() == 1 and w.getsampwidth() == 2, path
+            assert w.getframerate() == 24000 and w.getnchannels() == 1 and w.getsampwidth() == 2, path
             pcm = array("h", w.readframes(w.getnframes()))
             if sys.byteorder != "little":
                 pcm.byteswap()
             length = len(pcm) / w.getframerate()
-            assert 0.1 < length < 5 and max(pcm) > 256, path
+            assert 0.1 < length < 5 and 256 < max(map(abs, pcm)) < 32767, path
             return length
 
 

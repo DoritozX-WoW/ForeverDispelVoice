@@ -16,8 +16,10 @@ def main():
     tag = "v" + ver
     if args.tag and args.tag != tag:
         raise SystemExit("Tag and TOC version differ")
-    files = [toc, "Catalog.lua", "Core.lua", "Options.lua", "README.md", "README.zhCN.md", "LICENSE",
-             "CHANGELOG.md", "docs/spell-evidence.csv", "tools/audio.py"]
+    scripts = [line.strip().replace("\\", "/") for line in (ROOT / toc).read_text(encoding="utf8").splitlines()
+               if line.strip() and not line.startswith("#")]
+    files = [toc, *scripts, "README.md", "README.zhCN.md", "LICENSE", "Libs/LICENSE-Ace3.txt",
+             "Libs/NOTICE.md", "CHANGELOG.md", "docs/spell-evidence.csv", "tools/audio.py"]
     clips = [f"Voices/{lang}/{voice}/{pos}.ogg" for voice, words in voices().items()
              for lang in words for pos, _ in positions(lang)]
     dest = ROOT / "dist"
@@ -36,6 +38,10 @@ def main():
             z.writestr(info, data, compress_type=zipfile.ZIP_STORED)
     with zipfile.ZipFile(path) as z:
         assert z.testzip() is None
+        prefix = "ForeverDispelVoice/"
+        assert set(z.namelist()) == {prefix + name for name in files + clips}
+        for script in scripts:
+            assert z.getinfo(prefix + script).file_size > 0
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     path.with_suffix(".zip.sha256").write_bytes(f"{digest}  {path.name}\n".encode())
     print(path.name, len(clips), "OGGs", digest)

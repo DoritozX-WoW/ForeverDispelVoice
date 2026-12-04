@@ -1,12 +1,18 @@
 local _, A = ...
 local t = A.say
 local panel, refresh
-local selected, page, preview = 118, 1, false
+local selected, offset, preview = 118, 0, false
 local sample = "self"
 
-local function sortedIDs()
+local function sortedIDs(query)
     local ids = {}
-    for id in pairs(A.db.spells) do ids[#ids + 1] = id end
+    for id in pairs(A.db.spells) do
+        local info = query ~= "" and C_Spell.GetSpellInfo(id)
+        local name = info and info.name or ""
+        if query == "" or tostring(id):find(query, 1, true) or name:lower():find(query, 1, true) then
+            ids[#ids + 1] = id
+        end
+    end
     table.sort(ids)
     return ids
 end
@@ -32,7 +38,9 @@ local function check(parent, x, y, caption, callback)
     local b = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     b:SetPoint("TOPLEFT", x, -y)
     b:SetSize(24, 24)
-    b.Text:SetText(caption)
+    local captionText = b.Text or b:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    if not b.Text then captionText:SetPoint("LEFT", b, "RIGHT", 0, 0) end
+    captionText:SetText(caption)
     b:SetScript("OnClick", function(self) callback(self:GetChecked() and true or false, self) end)
     return b
 end
@@ -50,10 +58,12 @@ end
 local function build()
     panel = CreateFrame("Frame", "ForeverDispelVoiceOptions", UIParent, "BasicFrameTemplateWithInset")
     panel:SetFrameStrata("DIALOG")
-    panel:SetSize(540, 487)
+    panel:SetSize(540, 556)
     panel:SetPoint("CENTER")
     panel:EnableMouse(true)
-    panel.TitleText:SetText("Forever Dispel Voice")
+    panel:Hide()
+    local heading = panel.TitleText or label(panel, 18, 4, 460, "GameFontNormal")
+    heading:SetText("Forever Dispel Voice")
     table.insert(UISpecialFrames, panel:GetName())
     local flags = {}
     for i, v in ipairs({
@@ -68,11 +78,23 @@ local function build()
     end
     local status = label(panel, 18, 70, 328)
     local mode = button(panel, 353, 62, 169, "", function()
-        preview, page = not preview, 1
+        preview, offset = not preview, 0
         refresh()
     end)
+    local searchLabel = label(panel, 18, 99, 110)
+    searchLabel:SetText(t("名称 / SpellID", "Name / SpellID"))
+    local search = field(panel, 136, 92, 384, 80)
+    local viewport = CreateFrame("Frame", nil, panel)
+    viewport:SetSize(504, 175)
+    viewport:SetPoint("TOPLEFT", 18, -125)
+    viewport:EnableMouseWheel(true)
     local rows = {}
-    local message = label(panel, 18, 456, 506, "GameFontNormalSmall")
+    local function scroll(delta)
+        offset = offset - delta
+        refresh()
+    end
+    viewport:SetScript("OnMouseWheel", function(_, delta) scroll(delta) end)
+    local message = label(panel, 18, 528, 506, "GameFontNormalSmall")
     local notice = ""
     local function play()
         local path = A.path(selected, A.db.spells[selected], A.db.numbers and sample or "plain")
@@ -81,9 +103,9 @@ local function build()
         message:SetText(notice)
     end
     for i = 1, 7 do
-        local row = CreateFrame("Button", nil, panel)
+        local row = CreateFrame("Button", nil, viewport)
         row:SetSize(500, 24)
-        row:SetPoint("TOPLEFT", 18, -92 - (i - 1) * 25)
+        row:SetPoint("TOPLEFT", 0, -(i - 1) * 25)
         row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
         row.check = check(row, 0, 0, "", function(on)
             A.db.spells[row.id].enabled = on
@@ -105,10 +127,10 @@ local function build()
         end)
         rows[i] = row
     end
-    local prev = button(panel, 18, 272, 52, "<", function() page = page - 1 refresh() end)
-    local count = label(panel, 84, 278, 60)
-    local following = button(panel, 145, 272, 52, ">", function() page = page + 1 refresh() end)
-    local addID = field(panel, 221, 272, 89, 10)
+    local prev = button(panel, 18, 305, 32, "▲", function() scroll(1) end)
+    local count = label(panel, 58, 311, 108)
+    local following = button(panel, 168, 305, 32, "▼", function() scroll(-1) end)
+    local addID = field(panel, 221, 305, 89, 10)
     addID:SetNumeric(true)
     local function add()
         local id = tonumber(addID:GetText())
@@ -118,8 +140,9 @@ local function build()
         else
             if not A.db.spells[id] then A.db.spells[id] = {enabled = false, voice = "custom"} end
             selected, preview, notice = id, false, ""
-            for i, value in ipairs(sortedIDs()) do
-                if value == id then page = math.ceil(i / #rows) break end
+            search:SetText("")
+            for i, value in ipairs(sortedIDs("")) do
+                if value == id then offset = i - 1 break end
             end
             addID:SetText("")
             addID:ClearFocus()
@@ -128,39 +151,57 @@ local function build()
         refresh()
     end
     addID:SetScript("OnEnterPressed", add)
-    local addButton = button(panel, 318, 272, 105, t("添加 SpellID", "Add SpellID"), add)
-    local del = button(panel, 427, 272, 95, t("删除", "Delete"), function()
+    local addButton = button(panel, 318, 305, 105, t("添加 SpellID", "Add SpellID"), add)
+    local del = button(panel, 427, 305, 95, t("删除", "Delete"), function()
         if A.defaults[selected] then return end
         A.db.spells[selected], selected, notice = nil, 118, ""
         A.update()
         refresh()
     end)
-    local title = label(panel, 18, 314, 504, "GameFontNormal")
-    local voice = button(panel, 18, 338, 319, "", function()
-        local entry = A.db.spells[selected]
-        local nextKey = A.voices[1][1]
-        for i, item in ipairs(A.voices) do
-            if item[1] == entry.voice then nextKey = A.voices[i + 1] and A.voices[i + 1][1] or "custom" break end
-        end
-        entry.voice, notice = nextKey, ""
+    local title = label(panel, 18, 348, 504, "GameFontNormal")
+    local function dropdown(x, y, width, items, get, set)
+        local box = CreateFrame("DropdownButton", nil, panel, "WowStyle1DropdownTemplate")
+        box:SetPoint("TOPLEFT", x, -y)
+        box:SetWidth(width)
+        box:SetupMenu(function(_, root)
+            for _, item in ipairs(items) do
+                root:CreateRadio(item[2], function(value) return get() == value end, set, item[1])
+            end
+        end)
+        return box
+    end
+    local banks = {}
+    for _, bank in ipairs(A.voices) do banks[#banks + 1] = {bank[1], t(bank[2], bank[3])} end
+    banks[#banks + 1] = {"custom", t("自定义", "Custom")}
+    local voice = dropdown(18, 372, 318, banks, function() return A.db.spells[selected].voice end, function(key)
+        A.db.spells[selected].voice, notice = key, ""
         A.update()
         refresh()
     end)
-    button(panel, 354, 338, 168, t("试听", "Preview voice"), play)
-    local phrase = field(panel, 24, 378, 314, 80)
-    local savedFor
-    local save = button(panel, 354, 378, 168, t("使用自定义语音", "Use custom phrase"), function()
+    button(panel, 354, 372, 168, t("试听", "Preview voice"), play)
+    local phrase = field(panel, 24, 410, 314, 80)
+    local savedFor, savedLang
+    local save = button(panel, 354, 410, 168, t("使用自定义语音", "Use custom phrase"), function()
         local text = phrase:GetText():match("^%s*(.-)%s*$")
         if text == "" then return end
         local entry = A.db.spells[selected]
-        entry.voice, entry[A.locale] = "custom", text
+        entry.voice, entry[A.voiceLocale()] = "custom", text
         phrase:ClearFocus()
         notice = t("请安装该文本对应的 OGG，详见 README。", "Install the matching OGG pack. See README.")
         A.update()
         refresh()
     end)
     phrase:SetScript("OnEnterPressed", function() save:Click() end)
-    local hint = label(panel, 18, 415, 500, "GameFontHighlightSmall")
+    label(panel, 18, 456, 100):SetText(t("语音语言", "Voice language"))
+    local language = dropdown(124, 446, 208, {
+        {"auto", t("跟随客户端", "Client language")}, {"zhCN", "中文"}, {"enUS", "English"},
+    }, function() return A.db.voiceLocale or "auto" end, function(lang)
+        A.db.voiceLocale = lang ~= "auto" and lang or nil
+        A.update()
+        refresh()
+    end)
+    local icon = check(panel, 354, 448, t("小地图图标", "Minimap icon"), A.setMinimapShown)
+    local hint = label(panel, 18, 493, 500, "GameFontHighlightSmall")
     refresh = function()
         for key, widget in pairs(flags) do widget:SetChecked(A.db[key]) end
         local locked = A.status == "locked" or InCombatLockdown()
@@ -168,14 +209,15 @@ local function build()
             working = t("正在注册", "Registering")}
         status:SetText(locked and t("已锁定，位置可能过期", "Locked. Positions may be stale.") or statuses[A.status] or "…")
         mode:SetText(preview and t("返回法术", "Back to spells") or t("队伍位置预览", "Roster preview"))
-        local items = preview and A.roster or sortedIDs()
-        local pages = math.max(1, math.ceil(#items / #rows))
-        page = math.max(1, math.min(page, pages))
-        count:SetText(page .. " / " .. pages)
-        prev:SetEnabled(page > 1)
-        following:SetEnabled(page < pages)
+        searchLabel:SetShown(not preview)
+        search:SetShown(not preview)
+        local items = preview and A.roster or sortedIDs(search:GetText():lower())
+        offset = math.max(0, math.min(offset, #items - #rows))
+        count:SetText(#items == 0 and "0" or ("%d–%d / %d"):format(offset + 1, math.min(offset + #rows, #items), #items))
+        prev:SetEnabled(offset > 0)
+        following:SetEnabled(offset + #rows < #items)
         for i, row in ipairs(rows) do
-            local value = items[(page - 1) * #rows + i]
+            local value = items[offset + i]
             row:SetShown(value ~= nil)
             if value then
                 row.check:SetShown(not preview)
@@ -201,23 +243,48 @@ local function build()
         local entry = A.db.spells[selected]
         local info = C_Spell.GetSpellInfo(selected)
         title:SetText((info and info.name or "?") .. "   " .. selected)
-        local bank = A.byVoice[entry.voice]
-        voice:SetText(t("语音", "Voice") .. "   " .. (bank and t(bank[2], bank[3]) or t("自定义", "Custom")) .. "   >")
-        if savedFor ~= selected then
-            phrase:SetText(type(entry[A.locale]) == "string" and entry[A.locale] or "")
-            savedFor = selected
+        voice:GenerateMenu()
+        language:GenerateMenu()
+        icon:SetChecked(not A.db.minimap.hide)
+        if savedFor ~= selected or savedLang ~= A.voiceLocale() then
+            phrase:SetText(type(entry[A.voiceLocale()]) == "string" and entry[A.voiceLocale()] or "")
+            savedFor, savedLang = selected, A.voiceLocale()
         end
         hint:SetText(preview and t("点击成员试听该位置。显示最近一次可读取的名单。", "Click a member to hear their position. Showing the last available roster.")
-            or t("点击语音切换音库。自定义文本需配套离线生成的 OGG。", "Click Voice to cycle packs. Custom text requires matching offline OGG files."))
+            or t("选择法术后可更改语音。自定义文本需配套 OGG。", "Select a spell to change its voice. Custom phrases require matching OGG files."))
         message:SetText(notice)
     end
+    search:SetScript("OnTextChanged", function() offset = 0 refresh() end)
     A.refreshView = function() if panel:IsShown() then refresh() end end
 end
 
-SLASH_FOREVERDISPELVOICE1 = "/fdv"
-SlashCmdList.FOREVERDISPELVOICE = function()
+function A.openOptions()
     if not A.db then return end
     if not panel then build() end
     panel:Show()
     refresh()
+end
+
+function A.toggleOptions()
+    if panel and panel:IsShown() then panel:Hide() else A.openOptions() end
+end
+
+function A.registerSettings()
+    local entry = CreateFrame("Frame")
+    entry:Hide()
+    label(entry, 16, 18, 450, "GameFontNormalLarge"):SetText("Forever Dispel Voice")
+    button(entry, 16, 58, 200, t("打开设置", "Open settings"), function()
+        if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+        A.openOptions()
+    end)
+    Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(entry, "Forever Dispel Voice"))
+end
+
+SLASH_FOREVERDISPELVOICE1 = "/fdv"
+SlashCmdList.FOREVERDISPELVOICE = function(msg)
+    if (msg or ""):lower():match("^%s*minimap%s*$") then
+        if A.db then A.setMinimapShown(true) end
+    else
+        A.openOptions()
+    end
 end

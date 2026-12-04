@@ -3,11 +3,16 @@
 ## Title: Forever Dispel Voice
 ## Notes: Positional voice alerts for dispellable PvP crowd control.
 ## Notes-zhCN: 按团队位置及法术播报可驱散的 PvP 控制。
-## Version: 0.1.0-alpha.1
+## Version: 0.1.0-alpha.2
 ## Author: DoritozX-WoW
 ## SavedVariables: ForeverDispelVoiceDB
 ## X-License: GPL-3.0-only
 
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
 Catalog.lua
 Core.lua
 Options.lua
+Minimap.lua

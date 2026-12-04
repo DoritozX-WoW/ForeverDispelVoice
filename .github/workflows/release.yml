@@ -30,7 +30,7 @@ jobs:
           sudo apt-get install -y lua5.1 vorbis-tools
       - name: Validate Lua, simulated API and sound banks
         run: |
-          luac5.1 -p Catalog.lua Core.lua Options.lua tests/runtime.lua
+          luac5.1 -p Libs/*/*.lua Catalog.lua Core.lua Options.lua Minimap.lua tests/runtime.lua
           lua5.1 tests/runtime.lua zhCN
           lua5.1 tests/runtime.lua enUS
           python3 tests/audio_files.py
@@ -49,7 +49,7 @@ jobs:
           fi
       - name: CurseForge configuration
         if: ${{ !vars.CF_PROJECT_ID }}
-        run: echo 'CurseForge upload skipped. Configure a dedicated CF_PROJECT_ID and CF_API_TOKEN.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'CurseForge upload skipped. Configure the existing project ID in CF_PROJECT_ID and CF_API_TOKEN.' >> "$GITHUB_STEP_SUMMARY"
   curseforge:
     needs: release
     if: ${{ vars.CF_PROJECT_ID != '' && (github.event_name == 'push' || inputs.curseforge) }}
@@ -72,7 +72,7 @@ jobs:
           [[ "$CF_PROJECT_ID" =~ ^[1-9][0-9]*$ ]]
           base=https://wow.curseforge.com/api
           versions=$(curl --fail --silent --show-error -H "X-Api-Token: $CF_API_TOKEN" "$base/game/versions")
-          version=$(jq -er '[.[] | select(.name == "1.60.1") | .id] | if length == 1 then .[0] else error("Forever version is missing or ambiguous") end' <<<"$versions")
+          version=$(jq -er '[.[] | select(.name == "1.60.1" and .gameVersionTypeID == 88568) | .id] | if length == 1 then .[0] else error("Forever version is missing or ambiguous") end' <<<"$versions")
           jq -n --rawfile changelog CHANGELOG.md --arg tag "$GITHUB_REF_NAME" --argjson id "$version" \
             '{displayName:("Forever Dispel Voice " + $tag), changelog:$changelog, changelogType:"markdown", releaseType:"alpha", gameVersions:[$id]}' > "$RUNNER_TEMP/metadata.json"
           curl --fail-with-body --silent --show-error -H "X-Api-Token: $CF_API_TOKEN" \
