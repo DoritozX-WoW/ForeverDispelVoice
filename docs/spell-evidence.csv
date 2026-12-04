@@ -1,0 +1,39 @@
+build,voice,spellID,name,rank_or_variant,dispelType,effectAura,implicitTarget0,skillLineClassMask,triggered_by
+1.60.1.71139,sheep,118,Polymorph,Rank 1,1,5,6,128,
+1.60.1.71139,sheep,12824,Polymorph,Rank 2,1,5,6,128,
+1.60.1.71139,sheep,12825,Polymorph,Rank 3,1,5,6,128,
+1.60.1.71139,sheep,12826,Polymorph,Rank 4,1,5,6,128,
+1.60.1.71139,sheep,28271,Polymorph,Turtle,1,5,6,128,
+1.60.1.71139,sheep,28272,Polymorph,Pig,1,5,6,128,28285
+1.60.1.71139,sheep,434754,Polymorph,Odd Melon,1,12,6,,
+1.60.1.71139,fear,5782,Fear,Rank 1,1,7,6,256,
+1.60.1.71139,fear,6213,Fear,Rank 2,1,7,6,256,
+1.60.1.71139,fear,6215,Fear,Rank 3,1,7,6,256,663
+1.60.1.71139,nova,122,Frost Nova,Rank 1,1,26,22,128,
+1.60.1.71139,nova,865,Frost Nova,Rank 2,1,26,22,128,
+1.60.1.71139,nova,6131,Frost Nova,Rank 3,1,26,22,128,
+1.60.1.71139,nova,10230,Frost Nova,Rank 4,1,26,22,128,
+1.60.1.71139,silence,15487,Silence,,1,27,6,16,
+1.60.1.71139,silence,18469,Counterspell - Silenced,,1,27,6,,
+1.60.1.71139,silence,18498,Silenced,,1,27,6,,12311
+1.60.1.71139,silence,1329552,Counterspell - Silenced,,1,27,6,,
+1.60.1.71139,hammer,853,Hammer of Justice,Rank 1,1,12,6,2,
+1.60.1.71139,hammer,5588,Hammer of Justice,Rank 2,1,12,6,2,
+1.60.1.71139,hammer,5589,Hammer of Justice,Rank 3,1,12,6,2,
+1.60.1.71139,hammer,10308,Hammer of Justice,Rank 4,1,12,6,2,
+1.60.1.71139,control,605,Mind Control,Rank 1,1,2,6,16,627
+1.60.1.71139,control,10911,Mind Control,Rank 2,1,2,6,16,
+1.60.1.71139,control,10912,Mind Control,Rank 3,1,2,6,16,
+1.60.1.71139,repent,20066,Repentance,,1,12,6,2,
+1.60.1.71139,roots,339,Entangling Roots,Rank 1,1,26,6,1024,
+1.60.1.71139,roots,1062,Entangling Roots,Rank 2,1,26,6,1024,
+1.60.1.71139,roots,5195,Entangling Roots,Rank 3,1,26,6,1024,
+1.60.1.71139,roots,5196,Entangling Roots,Rank 4,1,26,6,1024,
+1.60.1.71139,roots,9852,Entangling Roots,Rank 5,1,26,6,1024,
+1.60.1.71139,roots,9853,Entangling Roots,Rank 6,1,26,6,1024,
+1.60.1.71139,roots,19975,Entangling Roots,Rank 1,1,26,6,,16689
+1.60.1.71139,roots,19974,Entangling Roots,Rank 2,1,26,6,,16810
+1.60.1.71139,roots,19973,Entangling Roots,Rank 3,1,26,6,,16811
+1.60.1.71139,roots,19972,Entangling Roots,Rank 4,1,26,6,,16812
+1.60.1.71139,roots,19971,Entangling Roots,Rank 5,1,26,6,,16813
+1.60.1.71139,roots,19970,Entangling Roots,Rank 6,1,26,6,,17329

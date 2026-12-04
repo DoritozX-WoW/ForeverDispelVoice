@@ -1,0 +1,80 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      curseforge:
+        description: Upload the selected tag to the configured CurseForge project
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+concurrency:
+  group: fdv-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify tag
+        run: test "$GITHUB_REF_TYPE" = tag
+      - name: Install validation tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1 vorbis-tools
+      - name: Validate Lua, simulated API and sound banks
+        run: |
+          luac5.1 -p Catalog.lua Core.lua Options.lua tests/runtime.lua
+          lua5.1 tests/runtime.lua zhCN
+          lua5.1 tests/runtime.lua enUS
+          python3 tests/audio_files.py
+      - name: Build installable ZIP
+        run: python3 tools/package.py --tag "$GITHUB_REF_NAME"
+      - name: Publish GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/verified-release"
+            gh release download "$GITHUB_REF_NAME" --dir "$RUNNER_TEMP/verified-release" --pattern 'ForeverDispelVoice-*.zip*'
+            for f in dist/*; do cmp "$f" "$RUNNER_TEMP/verified-release/$(basename "$f")"; done
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --prerelease --title "Forever Dispel Voice $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+          fi
+      - name: CurseForge configuration
+        if: ${{ !vars.CF_PROJECT_ID }}
+        run: echo 'CurseForge upload skipped. Configure a dedicated CF_PROJECT_ID and CF_API_TOKEN.' >> "$GITHUB_STEP_SUMMARY"
+  curseforge:
+    needs: release
+    if: ${{ vars.CF_PROJECT_ID != '' && (github.event_name == 'push' || inputs.curseforge) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch verified GitHub asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --dir dist --pattern 'ForeverDispelVoice-*.zip*'
+          cd dist
+          sha256sum -c *.sha256
+      - name: Upload alpha to CurseForge
+        env:
+          CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          test -n "$CF_API_TOKEN"
+          [[ "$CF_PROJECT_ID" =~ ^[1-9][0-9]*$ ]]
+          base=https://wow.curseforge.com/api
+          versions=$(curl --fail --silent --show-error -H "X-Api-Token: $CF_API_TOKEN" "$base/game/versions")
+          version=$(jq -er '[.[] | select(.name == "1.60.1") | .id] | if length == 1 then .[0] else error("Forever version is missing or ambiguous") end' <<<"$versions")
+          jq -n --rawfile changelog CHANGELOG.md --arg tag "$GITHUB_REF_NAME" --argjson id "$version" \
+            '{displayName:("Forever Dispel Voice " + $tag), changelog:$changelog, changelogType:"markdown", releaseType:"alpha", gameVersions:[$id]}' > "$RUNNER_TEMP/metadata.json"
+          curl --fail-with-body --silent --show-error -H "X-Api-Token: $CF_API_TOKEN" \
+            -F "metadata=<$RUNNER_TEMP/metadata.json" -F "file=@dist/ForeverDispelVoice-$GITHUB_REF_NAME.zip" \
+            "$base/projects/$CF_PROJECT_ID/upload-file" | jq -er '.id'
