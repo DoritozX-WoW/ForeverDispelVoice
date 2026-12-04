@@ -12,7 +12,7 @@ def main():
     parser.add_argument("--tag")
     args = parser.parse_args()
     toc = "ForeverDispelVoice_Forever.toc"
-    ver = re.search(r"^## Version: ([\w.-]+)$", (ROOT / toc).read_text(), re.M)[1]
+    ver = re.search(r"^## Version: ([\w.-]+)$", (ROOT / toc).read_text(encoding="utf8"), re.M)[1]
     tag = "v" + ver
     if args.tag and args.tag != tag:
         raise SystemExit("Tag and TOC version differ")
