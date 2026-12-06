@@ -1,14 +1,16 @@
 # Forever Dispel Voice
 
-Hear “Group two, slot three, sheep” when a watched control aura lands. Standalone WoW Forever addon for interface 16001, in English and Simplified Chinese. Alpha v0.1.0-alpha.2 has passed offline tests. Live client acceptance is pending. [简体中文](README.zhCN.md)
+Hear “Group two, slot three, sheep” when a watched control aura lands. Standalone WoW Forever addon for interface 16001, in English and Simplified Chinese. Version 1.0.0 groups controls by effect. Offline tests passed. Live client checks are listed below. [简体中文](README.zhCN.md)
 
 ## Install and configure
 
 Download the addon ZIP from Releases and extract it under `World of Warcraft/_forever_/Interface/AddOns/`. The TOC must be at `ForeverDispelVoice/ForeverDispelVoice_Forever.toc`. Fully restart WoW after installing new sound files. [Download](https://github.com/DoritozX-WoW/ForeverDispelVoice/releases)
 
-Open **Esc → Settings → AddOns → Forever Dispel Voice → Open settings**, type `/fdv`, or left-click the minimap icon. Right-click the icon to toggle alerts. Drag it to save its position. Uncheck **Minimap icon** to hide it and type `/fdv minimap` to bring it back. Existing spell choices, custom phrases and scope settings carry over on upgrade.
+Open **Esc → Settings → AddOns → Forever Dispel Voice → Open settings**, type `/fdv`, or left-click the minimap icon. Right-click the icon to toggle alerts. Drag it to save its position. Uncheck **Minimap icon** to hide it and type `/fdv minimap` to bring it back. Upgrade rules for previously independent ranks are in the [changelog](CHANGELOG.md).
 
-Search by spell name or SpellID, then use the mouse wheel or arrow buttons to scroll. **Voice language** defaults to the client language and can be set to Chinese or English independently. Toggle the addon, self, other party members, other raid members, or spoken positions. Turning off positions plays a spell-only clip. Each row has an icon, localized spell name, exact SpellID and its own checkbox. Select a row, choose its voice from the dropdown and use **Preview voice** to hear it on the Master channel. Add a client-recognized SpellID, select a voice and enable it. Custom IDs start disabled and can be deleted. Alerts indicate that a configured aura landed. Dispel cooldown, range and class eligibility are outside the trigger.
+Search by effect name. Each of the eight rows has one icon, checkbox, voice menu and preview button. Turning off **Frost nova** removes every rank’s registration for every watched unit once restrictions end. Changing a voice applies to the whole group. Under **Advanced settings**, add a client-recognized custom SpellID, then choose a voice and enable it. Custom spells start disabled and appear below the groups. Scroll or search by custom name or ID. Select a custom row to edit its phrase or delete it. Collapsing the section keeps enabled custom alerts active.
+
+**Voice language** follows the client by default and can be set independently to Chinese or English. Toggle the addon, self, party, raid or spoken positions. Turning off positions plays the spell-only clip. Previews use the Master channel. Alerts indicate that a configured aura landed. Dispel cooldown, range and class eligibility are outside the trigger.
 
 **Roster preview** lists names, unit tokens and positions from the most recent readable roster. Click a member to hear the selected spell at their position. Party 1–4 correspond to party1–4. Self is always “Self”. For raids, the third return of `GetRaidRosterInfo(index)` supplies the subgroup. Members are numbered in roster-index order **inside that subgroup**. The player occupies a slot and only registers once as player. Role-, class-, name- or manually sorted frames can place members elsewhere.
 
@@ -25,7 +27,7 @@ Search by spell name or SpellID, then use the mouse wheel or arrow buttons to sc
 | Repentance | 20066 |
 | Roots | 339, 1062, 5195, 5196, 9852, 9853 plus Nature’s Grasp proc ranks 19975 through 19970 |
 
-The installed Forever product reported build 1.60.1.71139. Each ID was checked against same-build DB2 exports for name, subtext, dispel type 1 (Magic) and a control aura effect. Nature’s Grasp links to six separate proc IDs. Both 18469 and 1329552 have a Counterspell silence aura in these tables. Which variant the server applies in a given fight still needs observation. Independent switches cover each rank and variant. [Per-ID evidence](docs/spell-evidence.csv) · [Build-specific DB2](https://wago.tools/db2/SpellEffect?build=1.60.1.71139)
+The installed Forever product reported build 1.60.1.71139. Each ID was checked against same-build DB2 exports for name, subtext, dispel type 1 (Magic) and a control aura effect. Nature’s Grasp links to six separate proc IDs. Both 18469 and 1329552 have a Counterspell silence aura in these tables. Which variant the server applies in a given fight still needs observation. Priest Psychic Scream is outside the default catalog. [Per-ID evidence](docs/spell-evidence.csv) · [Build-specific DB2](https://wago.tools/db2/SpellEffect?build=1.60.1.71139)
 
 ## Native audio and roster changes
 
@@ -35,7 +37,7 @@ One native `C_UnitAuras.AddAuraSound(Added, info)` registration binds each watch
 
 ## Custom phrases and recordings
 
-Each ID can use a built-in bank or your own complete recordings. To generate a pack locally, install the Python dependencies in a virtual environment and extract the Kokoro v1.1 model archive. Set `FDV_KOKORO_DIR` to the extracted directory containing `model.onnx`. The game only needs the OGGs. [Model download and speaker mapping](https://k2-fsa.github.io/sherpa/onnx/tts/all/Chinese-English/kokoro-multi-lang-v1_1.html)
+Each effect group or custom SpellID can use a built-in bank or your own recordings. Select the row and expand **Advanced settings**. The custom phrase label shows the ID to use when generating the pack. To generate a pack locally, install the Python dependencies in a virtual environment and extract the Kokoro v1.1 model archive. Set `FDV_KOKORO_DIR` to the extracted directory containing `model.onnx`. The game only needs the OGGs. [Model download and speaker mapping](https://k2-fsa.github.io/sherpa/onnx/tts/all/Chinese-English/kokoro-multi-lang-v1_1.html)
 
 ```sh
 python -m pip install sherpa-onnx==2.0.3 soundfile==0.14.0 pyloudnorm==0.2.0 numpy
@@ -43,16 +45,16 @@ export FDV_KOKORO_DIR=/path/to/kokoro-multi-lang-v1_1
 python tools/audio.py --custom 118 --locale enUS --text 'Polymorph'
 ```
 
-Copy the resulting `Voices/enUS/custom-118-*/` directory to the same location in the installed addon. Restart the client, select 118, enter exactly `Polymorph`, click **Use custom phrase** and preview it. Wording and folder keys are locale-specific. You may replace the generated OGG files with your own licensed recordings using the same names. Each pack has 46 clips covering self, party 1–4, all 40 raid positions, and spell-only. Keep every recording under five seconds. Text entry selects an offline pack. The game engine plays the prepared file in combat.
+Copy the resulting `Voices/enUS/custom-118-*/` directory to the same location in the installed addon. Restart the client, select Polymorph (pack 118 in a fresh profile), enter exactly `Polymorph`, click **Use custom phrase** and preview it. Wording and folder keys are locale-specific. You may replace the generated OGG files with your own licensed recordings using the same names. Each pack has 46 clips covering self, party 1–4, all 40 raid positions, and spell-only. Keep every recording under five seconds. Text entry selects an offline pack. The game engine plays the prepared file in combat.
 
 ## Verification
 
-Lua 5.1 syntax, simulated registration and settings tests passed in both languages. The mock exercised 1,520 registrations, interleaved raid subgroups, self aliasing, partial batches interrupted by combat, changed settings, add/remove refusals, recovery and cleanup. All 736 Ogg Vorbis files decoded as non-silent mono audio, 0.38–2.33 seconds each. Decoded files measured −19.23 to −17.63 LUFS with maximum true peak approximately −1.03 dBTP (4× oversampling). Tests load the bundled launcher libraries in TOC order and exercise the settings category, search, scrolling, dropdowns, two voice languages, minimap dragging and recovery, and migration from the first alpha.
+Lua 5.1 syntax, simulated registration and settings tests passed in both languages. The mock exercised 1,520 registrations, interleaved raid subgroups, self aliasing, partial batches interrupted by combat, changed settings, add/remove refusals, recovery and cleanup. All 736 Ogg Vorbis files decoded as non-silent mono audio, 0.38–2.33 seconds each. Decoded files measured −19.23 to −17.63 LUFS with maximum true peak approximately −1.03 dBTP (4× oversampling). Tests load the bundled launcher libraries in TOC order and exercise the settings category, search, scrolling, dropdowns, two voice languages, minimap dragging and recovery, and migration of conflicting rank settings and existing custom packs. For each group the tests toggle its checkbox and verify the exact native registrations removed and restored across 40 units.
 
 | Pending in-game test | What to record |
 | --- | --- |
 | Settings and minimap | Open from Esc, /fdv and the minimap on both clients. Check layout, search, dropdowns, mouse wheel and Escape. Drag, reload, hide and restore the icon, then try collecting it with MBB. |
-| PvP spell coverage | Have hostile players apply each rank and form. Check Nature’s Grasp, Counterspell and Shield Bash silences, Mind Control and independent rank toggles. |
+| PvP spell coverage | Have hostile players apply each rank and form. Check Nature’s Grasp, Counterspell and Shield Bash silences, Mind Control and disabling an entire group across ranks. |
 | Audio and capacity | In both locales, compare real self/party/40-player calls with the preview and raid frame. Check pronunciation, simultaneous CC, registration refusals and frame time. |
 | Mid-fight moves | Wait for Ready, enter combat, move or replace a member. Record token, actual sound and old/new positions before and after restrictions end. |
 | State and UI | Try PvP preparation and match end, zoning, joining/leaving, custom pack, toggles, reload during/outside restrictions, logout/login. Check for missing or duplicate speech, taint and Lua errors. |
@@ -67,12 +69,12 @@ luac5.1 -p Libs/*/*.lua Catalog.lua Core.lua Options.lua Minimap.lua tests/runti
 lua5.1 tests/runtime.lua zhCN
 lua5.1 tests/runtime.lua enUS
 python3 tests/audio_files.py
-python3 tools/package.py --tag v0.1.0-alpha.2
+python3 tools/package.py --tag v1.0.0
 ```
 
 The ZIP and SHA-256 sidecar are written to `dist/`. Built-in OGGs are tracked, so packaging uses the validated assets. Regenerate all voice files with `python3 tools/audio.py`. To repeat the spell audit, download English CSV exports for SpellName, Spell, SkillLineAbility, SpellCategories and SpellEffect from Wago Tools for **1.60.1.71139**, save as `<table>.csv` in one directory and run `python3 tools/audit_spells.py /path/to/csv`.
 
-Push the version tag to run tests, package the installable ZIP and publish a GitHub prerelease. For the existing Forever Dispel Voice project on CurseForge, set the repository variable `CF_PROJECT_ID` to its numeric ID and the secret `CF_API_TOKEN` to an author upload token with write access. The workflow resolves the game version by its exact name 1.60.1 and uploads an alpha. To publish later, run the release workflow manually **on the existing tag** with the CurseForge upload option. A new file may require CurseForge moderation. [CurseForge Upload API](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api)
+Push the version tag to run tests, package the installable ZIP and publish a GitHub release. Stable tags publish as full releases. For the existing Forever Dispel Voice project on CurseForge, set the repository variable `CF_PROJECT_ID` to its numeric ID and the secret `CF_API_TOKEN` to an author upload token with write access. The workflow resolves the game version by its exact name 1.60.1 and uploads stable tags with release type Release. To publish later, run the release workflow manually **on the existing tag** with the CurseForge upload option. A new file may require CurseForge moderation. [CurseForge Upload API](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api)
 
 ## License and upstream credits
 

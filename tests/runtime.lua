@@ -48,6 +48,7 @@ function W:GetHeight() return 140 end
 function W:CreateAnimationGroup() return widget("AnimationGroup",self) end
 function W:CreateAnimation() return widget("Animation",self) end
 function W:SetupMenu(generator) self.generator = generator self:GenerateMenu() end
+function W:IsMenuOpen() return false end
 function W:GenerateMenu()
     local items = {}
     self.generator(self, {CreateRadio = function(_, text, checked, set, key)
@@ -145,15 +146,51 @@ local function ends(key, suffix)
     assert(s:sub(-#suffix) == suffix, s)
 end
 -- 旧版データは同じテーブルのまま引き継ぐ。
-local legacy = {enabled=false, numbers=false, spells={
-    [118]={enabled=false,voice="fear"}, [12345]={enabled=false,voice="custom",zhCN="自定",enUS="Mine"}
+local legacy = {enabled=false, numbers=false, minimap={hide=true,minimapPos=75}, voiceLocale="enUS", spells={
+    [118]={enabled=true,voice="sheep"}, [12824]={enabled=true,voice="custom",zhCN="蛙",enUS="Frog"},
+    [12825]={enabled=false,voice="fear"}, [865]={enabled=false,voice="nova"},
+    [10230]={enabled=false,voice="nova"}, [12345]={enabled=true,voice="custom",zhCN="自定",enUS="Mine"}
 }}
 ForeverDispelVoiceDB = legacy
 event("ADDON_LOADED",name)
 assert(A.db == legacy and not A.db.enabled and not A.db.numbers)
-assert(not A.db.spells[118].enabled and A.db.spells[118].voice == "fear")
-assert(A.db.spells[12345].zhCN == "自定" and A.db.spells[12345].enUS == "Mine")
-assert(A.voiceLocale() == lang and A.db.minimap.hide == false)
+local sheep = A.db.groups.sheep
+assert(not sheep.enabled and sheep.voice == "custom" and sheep.packID == 12824)
+assert(A.path(28271,sheep,"plain"):find(A.customKey(12824,"Frog"),1,true))
+assert(not A.db.groups.nova.enabled and A.db.groups.nova.voice == "nova")
+assert(A.db.groups.fear.enabled and A.db.groups.fear.voice == "fear")
+assert(count(A.db.groups) == 8 and count(A.db.spells) == 1)
+assert(A.db.spells[12345].enabled and A.db.spells[12345].zhCN == "自定" and A.db.spells[12345].enUS == "Mine")
+assert(A.voiceLocale() == "enUS" and A.db.minimap.hide and A.db.minimap.minimapPos == 75)
+-- 保存済みグループを再初期化しても、選択と音声フォルダーは変化しない。
+local reload = {byVoice=A.byVoice, defaults=A.defaults, voices=A.voices,
+    registerSettings=function() end, registerMinimap=function() end}
+assert(loadfile("Core.lua"))(name,reload)
+local worker = frames[#frames]
+worker.scripts.OnEvent(worker,"ADDON_LOADED",name)
+assert(reload.db.groups.sheep == sheep and not sheep.enabled and sheep.packID == 12824)
+assert(reload.db.spells[12345].enUS == "Mine")
+worker.events = {}
+-- カタログ全件を同一ビルドの検証表と照合する。
+local audited = {}
+for line in io.lines("docs/spell-evidence.csv") do
+    local bank, id = line:match("^1%.60%.1%.71139,(%w+),(%d+),")
+    if id then
+        id = tonumber(id)
+        assert(not audited[id] and A.defaults[id] == bank)
+        audited[id] = bank
+    end
+end
+local seen = {}
+for _, bank in ipairs(A.voices) do
+    for _, id in ipairs(bank[4]) do
+        assert(not seen[id] and audited[id] == bank[1])
+        seen[id] = true
+    end
+end
+assert(count(seen) == 38 and count(audited) == 38)
+for _, id in ipairs({8122,8124,10888,10890}) do assert(not A.defaults[id]) end
+A.db.voiceLocale = nil
 assert(category.title == "Forever Dispel Voice")
 local icon = assert(LibStub("LibDBIcon-1.0"):GetMinimapButton(name))
 assert(icon:GetParent() == Minimap and icon.db == A.db.minimap)
@@ -171,7 +208,8 @@ assert(tooltip[1] == "Forever Dispel Voice" and tooltip[2] == A.say("已停用",
 icon.scripts.OnClick(icon,"RightButton")
 assert(A.db.enabled)
 A.db.numbers = true
-A.db.spells[118] = {enabled=true,voice="sheep"}
+sheep.enabled, sheep.voice = true, "sheep"
+A.db.groups.nova.enabled = true
 A.db.spells[12345] = nil
 event("PLAYER_LOGIN")
 drain()
@@ -218,7 +256,7 @@ drain()
 assert(before == calls)
 announced = true
 event("ADDON_RESTRICTION_STATE_CHANGED",3,1)
-A.db.spells[118].enabled = false
+sheep.enabled = false
 tick()
 assert(calls == before)
 restrict, announced = 2, false
@@ -227,17 +265,17 @@ assert(calls == before)
 restrict = 0
 event("ADDON_RESTRICTION_STATE_CHANGED",3,0)
 drain()
-assert(not registered["raid18:118"] and registered["raid18:12824"])
-A.db.numbers, refusedRemove = false, "player:12824"
+assert(not registered["raid18:118"] and not registered["raid18:12824"] and registered["raid18:122"])
+A.db.numbers, refusedRemove = false, "player:122"
 A.update()
 for _ = 1,200 do tick() end
-ends("player:12824","self.ogg")
+ends("player:122","self.ogg")
 refusedRemove = nil
 drain()
-ends("player:12824","plain.ogg")
+ends("player:122","plain.ogg")
 refusedAdd = "player:118"
-A.db.spells[118].enabled = true
-A.db.spells[118].voice = "nova"
+sheep.enabled = true
+sheep.voice = "nova"
 A.update()
 for _ = 1,120 do tick() end
 assert(not registered["player:118"])
@@ -282,20 +320,20 @@ for _, w in ipairs(widgets) do
     if w.scripts.OnMouseWheel then viewport = w end
 end
 local search, input, phrase = unpack(fields)
-local voice, language = unpack(menus)
-search:SetText("sPeLl 12824")
-assert(rows[1].id == 12824 and not rows[2]:IsShown())
-rows[1]:Click()
-voice.items.fear.choose()
-assert(A.db.spells[12824].voice == "fear" and A.db.spells[118].voice == "nova")
-search:SetText("999999")
+local language = menus[#menus]
+assert(#rows == 8 and not input.parent:IsShown())
+for i, bank in ipairs(A.voices) do
+    local row = rows[i]
+    assert(row.key == bank[1] and row:IsShown() and row.check:GetChecked() and row.voice.items.sheep)
+    assert(not row.name:GetText():match("%d"))
+end
+search:SetText(A.say("冰环", "fRoSt"))
+assert(rows[1].key == "nova" and not rows[2]:IsShown())
+rows[1].voice.items.silence.choose()
+assert(A.db.groups.nova.voice == "silence" and sheep.voice == "nova")
+search:SetText("122")
 assert(not rows[1]:IsShown())
-search:SetText("118")
-assert(rows[1]:IsShown() and rows[1].id == 118)
-rows[1]:Click()
 search:SetText("")
-viewport.scripts.OnMouseWheel(viewport,-1)
-assert(rows[1].id == 122)
 local other = lang == "enUS" and "zhCN" or "enUS"
 language.items[other].choose()
 assert(A.voiceLocale() == other and A.locale == lang)
@@ -310,15 +348,44 @@ combat = false
 event("PLAYER_REGEN_ENABLED")
 drain()
 ends("player:118",other .. "\\nova\\plain.ogg")
-ends("player:12824",other .. "\\fear\\plain.ogg")
+ends("player:12824",other .. "\\nova\\plain.ogg")
 language.items.auto.choose()
 drain()
 ends("player:118",lang .. "\\nova\\plain.ogg")
 assert(A.voiceLocale() == lang)
+-- 設定の各行から切り替え、全員の全ランクだけが解除・再登録されることを調べる。
+A.db.raid, selfIndex = true, 11
+for i = 1,40 do group[i] = (i-1)%8+1 end
+event("GROUP_ROSTER_UPDATE")
+drain()
+for _, row in ipairs(rows) do
+    local ids = A.byVoice[row.key][4]
+    before = calls
+    row.check:SetChecked(false)
+    row.check:Click()
+    drain()
+    assert(calls - before == 40 * #ids and count(handles) == 40 * (spells-#ids))
+    for _, member in ipairs(A.roster) do
+        for _, id in ipairs(ids) do assert(not registered[member.token .. ":" .. id]) end
+    end
+    row.check:SetChecked(true)
+    row.check:Click()
+    drain()
+    assert(calls - before == 80 * #ids and count(handles) == 40*spells)
+    row.play:Click()
+    for _, member in ipairs(A.roster) do
+        for _, id in ipairs(ids) do assert(registered[member.token .. ":" .. id] == lastPlay) end
+    end
+end
 find("Button",A.say("队伍位置预览","Roster preview")):Click()
 rows[1]:Click()
 assert(lastPlay:find("plain.ogg",1,true))
 find("Button",A.say("返回法术","Back to spells")):Click()
+find("Button",A.say("高级设置","Advanced settings")):Click()
+assert(input.parent:IsShown())
+input:SetText("865")
+find("Button",A.say("添加 SpellID","Add SpellID")):Click()
+assert(not A.db.spells[865])
 input:SetText("12345")
 find("Button",A.say("添加 SpellID","Add SpellID")):Click()
 assert(A.db.spells[12345] and not A.db.spells[12345].enabled)
@@ -326,16 +393,26 @@ local custom = A.say("额外控制","Custom silence")
 phrase:SetText(custom)
 find("Button",A.say("使用自定义语音","Use custom phrase")):Click()
 assert(A.db.spells[12345][lang] == custom)
-find("Button",A.say("试听","Preview voice")):Click()
+rows[8].play:Click()
 assert(lastPlay:find(A.customKey(12345,custom),1,true))
 language.items[other].choose()
 assert(phrase:GetText() == "")
 phrase:SetText("Alt")
 find("Button",A.say("使用自定义语音","Use custom phrase")):Click()
-find("Button",A.say("试听","Preview voice")):Click()
+rows[8].play:Click()
 assert(lastPlay:find(other,1,true) and lastPlay:find(A.customKey(12345,"Alt"),1,true))
 language.items.auto.choose()
 assert(phrase:GetText() == custom)
+rows[8].check:SetChecked(true)
+rows[8].check:Click()
+drain()
+assert(registered["player:12345"]:find(A.customKey(12345,custom),1,true))
+find("Button",A.say("收起高级设置","Hide advanced settings")):Click()
+assert(not input.parent:IsShown() and rows[1].key == "sheep" and A.db.spells[12345].enabled)
+find("Button",A.say("高级设置","Advanced settings")):Click()
+search:SetText("12345")
+assert(rows[1].key == 12345 and not rows[2]:IsShown())
+rows[1]:Click()
 find("Button",A.say("删除","Delete")):Click()
 assert(not A.db.spells[12345])
 A.db.enabled = true

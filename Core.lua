@@ -67,7 +67,7 @@ function A.path(id, entry, clip)
     if voice == "custom" then
         local phrase = entry[lang]
         if type(phrase) ~= "string" or phrase == "" then return end
-        voice = A.customKey(id, phrase)
+        voice = A.customKey(entry.packID or id, phrase)
     elseif not A.byVoice[voice] then return end
     return "Interface\\AddOns\\" .. addon .. "\\Voices\\" .. lang .. "\\" .. voice .. "\\" .. clip .. ".ogg"
 end
@@ -88,13 +88,24 @@ local function plan()
     local db = A.db
     for _, row in ipairs(A.roster) do
         if db.enabled and db[row.scope] then
+            local clip = db.numbers and row.clip or "plain"
+            local function track(id, file)
+                local key = row.token .. ":" .. id
+                desired[key] = {key = key, unit = row.token, id = id, file = file}
+            end
+            for _, effect in ipairs(A.voices) do
+                local entry = db.groups[effect[1]]
+                if entry.enabled then
+                    local file = A.path(effect[4][1], entry, clip)
+                    if file then
+                        for _, id in ipairs(effect[4]) do track(id, file) end
+                    end
+                end
+            end
             for id, entry in pairs(db.spells) do
                 if entry.enabled then
-                    local file = A.path(id, entry, db.numbers and row.clip or "plain")
-                    if file then
-                        local key = row.token .. ":" .. id
-                        desired[key] = {key = key, unit = row.token, id = id, file = file}
-                    end
+                    local file = A.path(id, entry, clip)
+                    if file then track(id, file) end
                 end
             end
         end
@@ -161,6 +172,22 @@ frame:SetScript("OnUpdate", function(self, elapsed)
     end
 end)
 
+-- 旧版で明示的に無効にしたランクと、変更済み音声の保存先を引き継ぐ。
+local function migrateGroup(spells, effect)
+    local key, ids = effect[1], effect[4]
+    local enabled, source = true, nil
+    for _, id in ipairs(ids) do
+        local old = spells[id]
+        if old then
+            if old.enabled == false then enabled = false end
+            if not source and old.voice ~= key then source = id end
+        end
+    end
+    source = source or ids[1]
+    local old = spells[source] or {}
+    return {enabled = enabled, voice = old.voice or key, packID = source, zhCN = old.zhCN, enUS = old.enUS}
+end
+
 local function init()
     if type(ForeverDispelVoiceDB) ~= "table" then ForeverDispelVoiceDB = {} end
     local db = ForeverDispelVoiceDB
@@ -175,8 +202,18 @@ local function init()
             entry.voice = A.defaults[id] or "custom"
         end
     end
-    for id, voice in pairs(A.defaults) do
-        if not db.spells[id] then db.spells[id] = {enabled = true, voice = voice} end
+    if type(db.groups) ~= "table" then db.groups = {} end
+    for _, effect in ipairs(A.voices) do
+        local key, ids = effect[1], effect[4]
+        local entry = db.groups[key]
+        if type(entry) ~= "table" then
+            entry = migrateGroup(db.spells, effect)
+            db.groups[key] = entry
+        end
+        if type(entry.enabled) ~= "boolean" then entry.enabled = true end
+        if not A.byVoice[entry.voice] and entry.voice ~= "custom" then entry.voice = key end
+        if A.defaults[entry.packID] ~= key then entry.packID = ids[1] end
+        for _, id in ipairs(ids) do db.spells[id] = nil end
     end
     if db.voiceLocale ~= "zhCN" and db.voiceLocale ~= "enUS" then db.voiceLocale = nil end
     if type(db.minimap) ~= "table" then db.minimap = {} end
